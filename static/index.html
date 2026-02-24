@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FraudShield — AI-Powered Fraud Detection & Alerting System</title>
+  <meta name="description"
+    content="Hybrid Rule-Based & ML Fraud Detection System with GenAI Explanations powered by AWS Lambda, S3, Apache Spark, and Groq AI." />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;700&display=swap"
+    rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+
+<body>
+  <!-- SIDEBAR NAV -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-logo">
+      <div class="logo-icon">&#x1F6E1;&#xFE0F;</div>
+      <div class="logo-text">
+        <span class="logo-title">FraudShield</span>
+        <span class="logo-sub">AI Security Platform</span>
+      </div>
+    </div>
+    <nav class="sidebar-nav">
+      <a href="#" class="nav-item active" id="nav-dashboard" onclick="showPage('dashboard')">
+        <span class="nav-icon">&#x1F4CA;</span><span class="nav-label">Dashboard</span>
+      </a>
+      <a href="#" class="nav-item" id="nav-analyze" onclick="showPage('analyze')">
+        <span class="nav-icon">&#x1F50D;</span><span class="nav-label">Analyze Transaction</span>
+      </a>
+      <a href="#" class="nav-item" id="nav-alerts" onclick="showPage('alerts')">
+        <span class="nav-icon">&#x1F6A8;</span><span class="nav-label">Alerts</span>
+        <span class="nav-badge" id="alert-badge">0</span>
+      </a>
+      <a href="#" class="nav-item" id="nav-transactions" onclick="showPage('transactions')">
+        <span class="nav-icon">&#x1F4B3;</span><span class="nav-label">Transactions</span>
+      </a>
+      <a href="#" class="nav-item" id="nav-assistant" onclick="showPage('assistant')">
+        <span class="nav-icon">&#x1F916;</span><span class="nav-label">AI Assistant</span>
+      </a>
+      <a href="#" class="nav-item" id="nav-architecture" onclick="showPage('architecture')">
+        <span class="nav-icon">&#x2601;&#xFE0F;</span><span class="nav-label">Architecture</span>
+      </a>
+    </nav>
+    <div class="sidebar-footer">
+      <div class="system-status">
+        <div class="status-dot pulse"></div>
+        <span>System Active</span>
+      </div>
+    </div>
+  </aside>
+
+  <!-- MAIN CONTENT -->
+  <main class="main-content">
+
+    <!-- TOP BAR -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <button class="menu-btn" onclick="toggleSidebar()">&#x2630;</button>
+        <div class="topbar-title" id="page-title">Dashboard Overview</div>
+      </div>
+      <div class="topbar-right">
+        <div class="live-indicator">
+          <div class="live-dot"></div>
+          <span>Live Monitoring</span>
+        </div>
+        <button class="btn-simulate" id="btn-simulate-fraud" onclick="simulateFraud()">
+          Simulate Fraud
+        </button>
+        <button class="btn-simulate btn-legit" id="btn-simulate-legit" onclick="simulateLegit()">
+          Simulate Legit
+        </button>
+        <div class="user-pill">
+          <span class="user-avatar">👤</span>
+          <span id="topbar-username">User</span>
+        </div>
+        <button class="btn-logout" onclick="logout()" title="Sign out">⏻ Logout</button>
+      </div>
+    </header>
+
+    <!-- ────────────────────── PAGE: DASHBOARD ────────────────────── -->
+    <section class="page active" id="page-dashboard">
+      <!-- STAT CARDS -->
+      <div class="stats-grid">
+        <div class="stat-card card-total">
+          <div class="stat-icon">&#x1F4B3;</div>
+          <div class="stat-value" id="stat-total">&#x2014;</div>
+          <div class="stat-label">Total Transactions</div>
+          <div class="stat-trend" id="trend-total">&#x2191; live</div>
+        </div>
+        <div class="stat-card card-fraud">
+          <div class="stat-icon">&#x1F6A8;</div>
+          <div class="stat-value" id="stat-fraud">&#x2014;</div>
+          <div class="stat-label">Fraud Detected</div>
+          <div class="stat-sub" id="fraud-rate">0%</div>
+        </div>
+        <div class="stat-card card-suspicious">
+          <div class="stat-icon">&#x26A0;&#xFE0F;</div>
+          <div class="stat-value" id="stat-suspicious">&#x2014;</div>
+          <div class="stat-label">Suspicious</div>
+        </div>
+        <div class="stat-card card-safe">
+          <div class="stat-icon">&#x2705;</div>
+          <div class="stat-value" id="stat-legit">&#x2014;</div>
+          <div class="stat-label">Legitimate</div>
+        </div>
+        <div class="stat-card card-amount">
+          <div class="stat-icon">Rs</div>
+          <div class="stat-value" id="stat-amount">&#x2014;</div>
+          <div class="stat-label">Flagged Amount</div>
+        </div>
+        <div class="stat-card card-lambda">
+          <div class="stat-icon">&#x03BB;</div>
+          <div class="stat-value" id="stat-lambda">&#x2014;</div>
+          <div class="stat-label">Lambda Invocations</div>
+          <div class="stat-sub" id="lambda-ms">avg 0ms</div>
+        </div>
+      </div>
+
+      <!-- CHARTS ROW -->
+      <div class="charts-row">
+        <div class="chart-card">
+          <div class="chart-header">
+            <h3>Transaction Risk Distribution</h3>
+            <span class="chart-badge">ML Model</span>
+          </div>
+          <div class="donut-container">
+            <canvas id="donutChart" width="200" height="200"></canvas>
+            <div class="donut-center">
+              <span id="donut-fraud-pct">0%</span>
+              <small>Fraud Rate</small>
+            </div>
+          </div>
+          <div class="donut-legend">
+            <div class="legend-item"><span class="dot dot-fraud"></span>Fraud</div>
+            <div class="legend-item"><span class="dot dot-suspicious"></span>Suspicious</div>
+            <div class="legend-item"><span class="dot dot-legit"></span>Legitimate</div>
+          </div>
+        </div>
+
+        <div class="chart-card chart-bar-card">
+          <div class="chart-header">
+            <h3>Risk Score Timeline</h3>
+            <span class="chart-badge">Live Feed</span>
+          </div>
+          <div class="bar-chart-container">
+            <div class="bar-chart" id="bar-chart"></div>
+            <div class="bar-labels" id="bar-labels"></div>
+          </div>
+        </div>
+
+        <div class="chart-card">
+          <div class="chart-header">
+            <h3>Cloud Architecture Status</h3>
+            <span class="chart-badge">AWS Sim</span>
+          </div>
+          <div class="arch-mini">
+            <div class="arch-node">
+              <div class="arch-icon">&#x03BB;</div>
+              <div class="arch-node-name">Lambda</div>
+              <div class="arch-node-val" id="mini-lambda">0 calls</div>
+            </div>
+            <div class="arch-arrow">&#x2192;</div>
+            <div class="arch-node">
+              <div class="arch-icon">&#x1F5C4;&#xFE0F;</div>
+              <div class="arch-node-name">S3 Buckets</div>
+              <div class="arch-node-val" id="mini-s3">3 buckets</div>
+            </div>
+            <div class="arch-arrow">&#x2192;</div>
+            <div class="arch-node">
+              <div class="arch-icon">&#x26A1;</div>
+              <div class="arch-node-name">Spark</div>
+              <div class="arch-node-val" id="mini-spark">0 jobs</div>
+            </div>
+          </div>
+          <div class="arch-mini" style="margin-top:12px">
+            <div class="arch-node">
+              <div class="arch-icon">&#x1F916;</div>
+              <div class="arch-node-name">Groq AI</div>
+              <div class="arch-node-val">Llama 3.1</div>
+            </div>
+            <div class="arch-arrow">&#x2192;</div>
+            <div class="arch-node" style="flex:2">
+              <div class="arch-icon">&#x1F6E1;&#xFE0F;</div>
+              <div class="arch-node-name">Fraud Shield</div>
+              <div class="arch-node-val" id="mini-s3-objects">0 alerts</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- RECENT TRANSACTIONS TABLE -->
+      <div class="table-card">
+        <div class="table-header">
+          <h3>Recent Transactions</h3>
+          <button class="btn-view-all" onclick="showPage('transactions')">View All &#x2192;</button>
+        </div>
+        <div class="table-wrapper">
+          <table class="tx-table" id="dashboard-tx-table">
+            <thead>
+              <tr>
+                <th>TX ID</th>
+                <th>Amount</th>
+                <th>Merchant</th>
+                <th>ML Score</th>
+                <th>Rule Score</th>
+                <th>Combined</th>
+                <th>Verdict</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="dashboard-tx-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ────────────────────── PAGE: ANALYZE ────────────────────── -->
+    <section class="page" id="page-analyze">
+      <div class="analyze-layout">
+        <div class="analyze-form-card">
+          <h2 class="section-title">Transaction Analyzer</h2>
+          <p class="section-sub">Submit a transaction for instant hybrid fraud detection</p>
+          <form id="analyze-form" onsubmit="analyzeTransaction(event)">
+            <div class="form-grid">
+              <div class="form-group">
+                <label>Transaction ID</label>
+                <input type="text" id="f-txid" placeholder="Auto-generated" class="form-input" />
+              </div>
+              <div class="form-group">
+                <label>Amount (Rs.) *</label>
+                <input type="number" id="f-amount" placeholder="e.g. 15000" class="form-input" required min="1" />
+              </div>
+              <div class="form-group">
+                <label>Merchant Name *</label>
+                <input type="text" id="f-merchant" placeholder="e.g. CryptoExchange Pro" class="form-input" required />
+              </div>
+              <div class="form-group">
+                <label>Category</label>
+                <select id="f-category" class="form-input">
+                  <option>E-Commerce</option>
+                  <option>Food &amp; Dining</option>
+                  <option>Travel</option>
+                  <option>Crypto</option>
+                  <option>Unknown</option>
+                  <option>Grocery</option>
+                  <option>Luxury</option>
+                  <option>Remittance</option>
+                  <option>Cash</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>Transaction Hour (0-23)</label>
+                <input type="number" id="f-hour" placeholder="e.g. 2" class="form-input" min="0" max="23" value="14" />
+              </div>
+              <div class="form-group">
+                <label>Location</label>
+                <input type="text" id="f-location" placeholder="e.g. Overseas" class="form-input" value="Mumbai" />
+              </div>
+              <div class="form-group">
+                <label>Transactions in Last 3h</label>
+                <input type="number" id="f-velocity" placeholder="e.g. 12" class="form-input" value="2" min="0" />
+              </div>
+              <div class="form-group">
+                <label>Merchant Risk Score (0-1)</label>
+                <input type="number" id="f-mrisk" placeholder="0.0 - 1.0" class="form-input" value="0.3" min="0" max="1"
+                  step="0.01" />
+              </div>
+              <div class="form-group">
+                <label>Card Age (days)</label>
+                <input type="number" id="f-cardage" placeholder="e.g. 365" class="form-input" value="365" min="0" />
+              </div>
+              <div class="form-group">
+                <label>Distance from Home (km)</label>
+                <input type="number" id="f-distance" placeholder="e.g. 50" class="form-input" value="30" min="0" />
+              </div>
+              <div class="form-group checkbox-group">
+                <label class="checkbox-label">
+                  <input type="checkbox" id="f-country" class="checkbox-input" />
+                  <span class="checkbox-text">Country Mismatch</span>
+                </label>
+              </div>
+              <div class="form-group checkbox-group">
+                <label class="checkbox-label">
+                  <input type="checkbox" id="f-newdevice" class="checkbox-input" />
+                  <span class="checkbox-text">New/Unknown Device</span>
+                </label>
+              </div>
+            </div>
+            <button type="submit" class="btn-analyze" id="btn-analyze">
+              <span id="analyze-btn-text">Analyze Transaction</span>
+            </button>
+          </form>
+          <div class="presets">
+            <span class="preset-label">Quick Fill:</span>
+            <button class="preset-btn preset-fraud" onclick="fillPreset('fraud')">High-Risk Transaction</button>
+            <button class="preset-btn preset-legit" onclick="fillPreset('legit')">Normal Transaction</button>
+            <button class="preset-btn preset-suspicious" onclick="fillPreset('suspicious')">Suspicious
+              Transaction</button>
+          </div>
+        </div>
+
+        <!-- RESULT PANEL -->
+        <div class="result-panel" id="result-panel" style="display:none">
+          <div class="result-header" id="result-header">
+            <div class="result-verdict-badge" id="result-verdict-badge">&#x2014;</div>
+            <div class="result-score-big" id="result-score-big">0%</div>
+            <div class="result-score-label">Combined Fraud Score</div>
+          </div>
+          <div class="result-scores">
+            <div class="score-row">
+              <span>Random Forest</span>
+              <div class="score-bar-wrap">
+                <div class="score-bar" id="bar-rf"></div>
+              </div>
+              <span id="val-rf">0%</span>
+            </div>
+            <div class="score-row">
+              <span>Isolation Forest</span>
+              <div class="score-bar-wrap">
+                <div class="score-bar" id="bar-iso"></div>
+              </div>
+              <span id="val-iso">0%</span>
+            </div>
+            <div class="score-row">
+              <span>Ensemble ML</span>
+              <div class="score-bar-wrap">
+                <div class="score-bar bar-ensemble" id="bar-ensemble"></div>
+              </div>
+              <span id="val-ensemble">0%</span>
+            </div>
+            <div class="score-row">
+              <span>Rule-Based</span>
+              <div class="score-bar-wrap">
+                <div class="score-bar bar-rule" id="bar-rule"></div>
+              </div>
+              <span id="val-rule">0%</span>
+            </div>
+          </div>
+          <div class="rules-section" id="rules-section">
+            <h4>Rules Triggered</h4>
+            <div id="rules-list"></div>
+          </div>
+          <div class="explanation-section">
+            <div class="explanation-header">
+              <span>GenAI Fraud Explanation</span>
+              <span class="ai-badge">Powered by Groq Llama 3.1</span>
+            </div>
+            <div class="explanation-text" id="explanation-text">
+              <div class="loading-dots"><span></span><span></span><span></span></div>
+            </div>
+          </div>
+          <div class="features-section">
+            <h4>Top ML Feature Contributions</h4>
+            <div id="features-list"></div>
+          </div>
+          <div class="lambda-info">
+            <span>Lambda executed in <b id="lambda-time">&#x2014;</b>ms</span>
+            <span>Stored in S3</span>
+            <span>Spark features: 12</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ────────────────────── PAGE: ALERTS ────────────────────── -->
+    <section class="page" id="page-alerts">
+      <div class="alerts-header">
+        <h2 class="section-title">Fraud &amp; Suspicious Alerts</h2>
+        <div class="alert-filters">
+          <button class="filter-btn active" onclick="filterAlerts('ALL', this)">All</button>
+          <button class="filter-btn" onclick="filterAlerts('FRAUD', this)">Fraud</button>
+          <button class="filter-btn" onclick="filterAlerts('SUSPICIOUS', this)">Suspicious</button>
+        </div>
+      </div>
+      <div id="alerts-container" class="alerts-container"></div>
+    </section>
+
+    <!-- ────────────────────── PAGE: TRANSACTIONS ────────────────────── -->
+    <section class="page" id="page-transactions">
+      <div class="page-header-row">
+        <h2 class="section-title">All Transactions</h2>
+        <input type="text" id="tx-search" placeholder="Search TX ID or merchant..." class="form-input search-input"
+          oninput="filterTransactions()" />
+      </div>
+      <div class="table-card">
+        <div class="table-wrapper">
+          <table class="tx-table" id="all-tx-table">
+            <thead>
+              <tr>
+                <th>TX ID</th>
+                <th>Date/Time</th>
+                <th>Amount</th>
+                <th>Merchant</th>
+                <th>Category</th>
+                <th>Location</th>
+                <th>ML Score</th>
+                <th>Rule Score</th>
+                <th>Verdict</th>
+                <th>Details</th>
+              </tr>
+            </thead>
+            <tbody id="all-tx-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ────────────────────── PAGE: AI ASSISTANT ────────────────────── -->
+    <section class="page" id="page-assistant">
+      <div class="assistant-layout">
+
+
+
+        <!-- ASSISTANT HEADER -->
+        <div class="assistant-header">
+          <div class="assistant-avatar">&#x1F916;</div>
+          <div>
+            <h2>FraudBot &#x2014; AI Assistant</h2>
+            <p>Ask me anything about fraud patterns, explain transactions, or get risk mitigation advice</p>
+          </div>
+          <div class="ai-model-badge">Groq &middot; Llama 3.1 8B</div>
+        </div>
+
+        <div class="chat-container" id="chat-container">
+          <div class="chat-message bot-message">
+            <div class="msg-avatar">&#x1F916;</div>
+            <div class="msg-bubble">
+              Hello! I'm <strong>FraudBot</strong>, your AI fraud analysis assistant powered by <strong>Groq Llama
+                3.1</strong>. I can help you:
+              <ul style="margin:8px 0 0 16px">
+                <li>Explain why a transaction was flagged</li>
+                <li>Interpret ML probability scores</li>
+                <li>Identify fraud patterns and trends</li>
+                <li>Recommend risk mitigation actions</li>
+              </ul>
+              <br>Type your question below and I'll respond instantly!
+            </div>
+          </div>
+        </div>
+
+        <div class="chat-input-area">
+          <div class="suggested-questions">
+            <span class="sq-label">Suggested:</span>
+            <button class="sq-btn" onclick="askSuggested(this)">What is velocity fraud?</button>
+            <button class="sq-btn" onclick="askSuggested(this)">How does Isolation Forest detect anomalies?</button>
+            <button class="sq-btn" onclick="askSuggested(this)">What should a banker do with a FRAUD verdict?</button>
+            <button class="sq-btn" onclick="askSuggested(this)">Explain country mismatch risk</button>
+          </div>
+          <div class="chat-input-row">
+            <input type="text" id="chat-input" placeholder="Ask about fraud detection, ML scores, risk patterns..."
+              class="chat-input" onkeydown="if(event.key==='Enter')sendChat()" />
+            <button class="btn-send" onclick="sendChat()">Send &#x2197;</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ────────────────────── PAGE: ARCHITECTURE ────────────────────── -->
+    <section class="page" id="page-architecture">
+      <h2 class="section-title">Cloud Architecture &#x2014; CPPE Stack</h2>
+      <div class="arch-diagram">
+        <div class="arch-layer">
+          <div class="layer-label">INPUT</div>
+          <div class="arch-box arch-input">
+            <div class="abox-icon">&#x1F4B3;</div>
+            <div class="abox-title">Transaction Events</div>
+            <div class="abox-sub">Real-time &amp; Batch</div>
+          </div>
+        </div>
+        <div class="arch-flow-arrow">&#x2192;</div>
+        <div class="arch-layer">
+          <div class="layer-label">CLOUD</div>
+          <div class="arch-box arch-lambda">
+            <div class="abox-icon">&#x03BB;</div>
+            <div class="abox-title">AWS Lambda</div>
+            <div class="abox-sub">Serverless Orchestrator</div>
+            <div class="abox-stat" id="arch-lambda-stat">0 invocations</div>
+          </div>
+        </div>
+        <div class="arch-flow-arrow">&#x2192;</div>
+        <div class="arch-layer arch-data-layer">
+          <div class="layer-label">DATA</div>
+          <div class="data-stack">
+            <div class="arch-box arch-s3">
+              <div class="abox-icon">&#x1F5C4;&#xFE0F;</div>
+              <div class="abox-title">Amazon S3</div>
+              <div class="abox-sub">Raw &middot; Processed &middot; Alerts</div>
+              <div class="abox-stat" id="arch-s3-stat">0 objects</div>
+            </div>
+            <div class="arch-box arch-spark">
+              <div class="abox-icon">&#x26A1;</div>
+              <div class="abox-title">Apache Spark</div>
+              <div class="abox-sub">Feature Engineering</div>
+              <div class="abox-stat" id="arch-spark-stat">0 jobs run</div>
+            </div>
+          </div>
+        </div>
+        <div class="arch-flow-arrow">&#x2192;</div>
+        <div class="arch-layer arch-ml-layer">
+          <div class="layer-label">ML ENGINE</div>
+          <div class="data-stack">
+            <div class="arch-box arch-ml">
+              <div class="abox-icon">&#x1F332;</div>
+              <div class="abox-title">Random Forest</div>
+              <div class="abox-sub">Supervised Classifier</div>
+              <div class="abox-stat">Weight: 65%</div>
+            </div>
+            <div class="arch-box arch-iso">
+              <div class="abox-icon">&#x1F52E;</div>
+              <div class="abox-title">Isolation Forest</div>
+              <div class="abox-sub">Anomaly Detection</div>
+              <div class="abox-stat">Weight: 35%</div>
+            </div>
+          </div>
+        </div>
+        <div class="arch-flow-arrow">&#x2192;</div>
+        <div class="arch-layer">
+          <div class="layer-label">RULES</div>
+          <div class="arch-box arch-rules">
+            <div class="abox-icon">&#x1F4CF;</div>
+            <div class="abox-title">Rule Engine</div>
+            <div class="abox-sub">9 Detection Rules</div>
+            <div class="rules-list-mini">
+              <span class="rule-chip">LARGE_AMOUNT</span>
+              <span class="rule-chip">VELOCITY</span>
+              <span class="rule-chip">GEO_ANOMALY</span>
+              <span class="rule-chip">NEW_DEVICE</span>
+              <span class="rule-chip">OFF_HOURS</span>
+            </div>
+          </div>
+        </div>
+        <div class="arch-flow-arrow">&#x2192;</div>
+        <div class="arch-layer">
+          <div class="layer-label">GENAI</div>
+          <div class="arch-box arch-genai">
+            <div class="abox-icon">&#x1F916;</div>
+            <div class="abox-title">Groq GenAI</div>
+            <div class="abox-sub">Llama 3.1 8B Instant</div>
+            <div class="abox-stat">Fraud Explanation</div>
+          </div>
+        </div>
+        <div class="arch-flow-arrow">&#x2192;</div>
+        <div class="arch-layer">
+          <div class="layer-label">OUTPUT</div>
+          <div class="arch-box arch-output">
+            <div class="abox-icon">&#x1F6A8;</div>
+            <div class="abox-title">Verdict + Alert</div>
+            <div class="abox-sub">FRAUD / SUSPICIOUS / OK</div>
+            <div class="abox-stat" id="arch-alerts-stat">0 alerts</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="pipeline-steps">
+        <h3>Pipeline Flow</h3>
+        <div class="steps-grid">
+          <div class="step-item">
+            <div class="step-num">1</div>
+            <div class="step-desc"><strong>Transaction Ingestion</strong> &#x2014; Transaction event arrives via API,
+              triggering Lambda invocation</div>
+          </div>
+          <div class="step-item">
+            <div class="step-num">2</div>
+            <div class="step-desc"><strong>Spark Feature Engineering</strong> &#x2014; 12 ML features extracted
+              (log_amount, velocity_risk, distance_risk, etc.)</div>
+          </div>
+          <div class="step-item">
+            <div class="step-num">3</div>
+            <div class="step-desc"><strong>S3 Storage</strong> &#x2014; Raw and processed transaction data stored in 3
+              dedicated S3 buckets</div>
+          </div>
+          <div class="step-item">
+            <div class="step-num">4</div>
+            <div class="step-desc"><strong>ML Ensemble Scoring</strong> &#x2014; Random Forest (65%) + Isolation Forest
+              (35%) produce fraud probability</div>
+          </div>
+          <div class="step-item">
+            <div class="step-num">5</div>
+            <div class="step-desc"><strong>Rule-Based Evaluation</strong> &#x2014; 9 expert-defined rules check critical
+              fraud indicators</div>
+          </div>
+          <div class="step-item">
+            <div class="step-num">6</div>
+            <div class="step-desc"><strong>GenAI Explanation</strong> &#x2014; Groq Llama 3.1 translates scores into
+              human-readable justifications for bankers</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="s3-explorer">
+        <h3>S3 Bucket Explorer</h3>
+        <div class="bucket-tabs">
+          <button class="bucket-tab active" onclick="loadS3('fraud-alerts', this)">fraud-alerts</button>
+          <button class="bucket-tab"
+            onclick="loadS3('fraud-transactions-processed', this)">fraud-transactions-processed</button>
+          <button class="bucket-tab" onclick="loadS3('fraud-transactions-raw', this)">fraud-transactions-raw</button>
+        </div>
+        <div class="s3-objects" id="s3-objects">Loading...</div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- TRANSACTION DETAIL MODAL -->
+  <div class="modal-overlay" id="modal-overlay" onclick="closeModal()">
+    <div class="modal" id="modal" onclick="event.stopPropagation()">
+      <button class="modal-close" onclick="closeModal()">&#x2715;</button>
+      <div id="modal-content"></div>
+    </div>
+  </div>
+
+  <!-- TOAST NOTIFICATIONS -->
+  <div class="toast-container" id="toast-container"></div>
+
+  <script src="app.js"></script>
+</body>
+
+</html>
